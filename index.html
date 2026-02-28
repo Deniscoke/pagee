@@ -1,229 +1,395 @@
 <!doctype html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Neural Network</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root { --text-main: rgba(255,255,255,.9); --text-muted: rgba(255,255,255,.65); --glass-border: rgba(255,255,255,.12); }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Outfit, sans-serif; }
-    body { overflow: hidden; background: #050508; color: var(--text-main); }
-    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
-    .glass-panel { z-index: 10; position: absolute; border-radius: 20px; padding: 18px; border: 1px solid var(--glass-border); backdrop-filter: blur(18px); background: rgba(255,255,255,.04); }
-    #instructions-container { top: 24px; left: 24px; width: 280px; }
-    #instruction-title { font-weight: 600; margin-bottom: 6px; }
-    .instruction-text { color: var(--text-muted); font-size: 14px; }
-    #theme-selector { top: 24px; right: 24px; width: 240px; }
-    .theme-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 10px; }
-    .theme-button { border: none; height: 38px; border-radius: 999px; cursor: pointer; }
-    .theme-button.active { outline: 2px solid white; }
-    #theme-1 { background: linear-gradient(90deg,#667eea,#764ba2); }
-    #theme-2 { background: linear-gradient(90deg,#f857a6,#ff5858); }
-    #theme-3 { background: linear-gradient(90deg,#4facfe,#00f2fe); }
-    #density-controls { margin-top: 12px; }
-    #control-buttons { z-index: 12; position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); display:flex; gap: 8px; }
-    .control-button { border: 1px solid var(--glass-border); background: rgba(255,255,255,.06); color: white; border-radius: 999px; padding: 10px 16px; cursor:pointer; }
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.03);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-highlight: rgba(255, 255, 255, 0.2);
+      --neon-accent: #667eea;
+      --text-main: rgba(255, 255, 255, 0.9);
+      --text-muted: rgba(255, 255, 255, 0.6);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      overflow: hidden;
+      background: #050508;
+      font-family: 'Outfit', sans-serif;
+      color: var(--text-main);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    .glass-panel {
+      backdrop-filter: blur(24px) saturate(120%);
+      -webkit-backdrop-filter: blur(24px) saturate(120%);
+      background: linear-gradient(145deg,
+          rgba(255, 255, 255, 0.05) 0%,
+          rgba(255, 255, 255, 0.01) 100%);
+      border: 1px solid var(--glass-border);
+      border-top: 1px solid var(--glass-highlight);
+      border-left: 1px solid var(--glass-highlight);
+      box-shadow:
+        0 20px 40px rgba(0, 0, 0, 0.4),
+        inset 0 0 20px rgba(255, 255, 255, 0.02);
+      border-radius: 24px;
+      color: var(--text-main);
+      transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+      position: absolute;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .glass-panel::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg,
+          transparent,
+          rgba(255, 255, 255, 0.05),
+          transparent);
+      transform: skewX(-15deg);
+      transition: 0.5s;
+      pointer-events: none;
+    }
+
+    .glass-panel:hover {
+      background: linear-gradient(145deg,
+          rgba(255, 255, 255, 0.08) 0%,
+          rgba(255, 255, 255, 0.02) 100%);
+      box-shadow:
+        0 30px 60px rgba(0, 0, 0, 0.5),
+        inset 0 0 20px rgba(255, 255, 255, 0.05);
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .glass-panel:hover::before {
+      left: 150%;
+      transition: 0.7s ease-in-out;
+    }
+
+    #instructions-container {
+      top: 32px;
+      left: 32px;
+      width: 280px;
+      padding: 24px;
+    }
+
+    #instruction-title {
+      font-weight: 500;
+      font-size: 18px;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 30%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .instruction-text {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    #theme-selector {
+      top: 32px;
+      right: 32px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 220px;
+    }
+
+    #theme-selector-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      justify-items: center;
+    }
+
+    .theme-button {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.3),
+        inset 0 2px 4px rgba(255, 255, 255, 0.4),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    #theme-1 {
+      background: radial-gradient(circle at 30% 30%, #a78bfa, #4c1d95);
+    }
+
+    #theme-2 {
+      background: radial-gradient(circle at 30% 30%, #fb7185, #9f1239);
+    }
+
+    #theme-3 {
+      background: radial-gradient(circle at 30% 30%, #38bdf8, #0c4a6e);
+    }
+
+    .theme-button::after {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: -4px;
+      right: -4px;
+      bottom: -4px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      opacity: 0;
+      transform: scale(1.1);
+      transition: all 0.3s ease;
+    }
+
+    .theme-button:hover {
+      transform: scale(1.15) translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), inset 0 2px 6px rgba(255, 255, 255, 0.6);
+    }
+
+    .theme-button.active::after {
+      opacity: 1;
+      transform: scale(1);
+      border-color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+    }
+
+    #density-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .density-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    #density-value {
+      color: white;
+      font-weight: 500;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+    }
+
+    .density-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .density-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+      box-shadow:
+        0 0 15px rgba(255, 255, 255, 0.8),
+        0 2px 5px rgba(0, 0, 0, 0.3);
+      transition: all 0.2s ease;
+      margin-top: -6px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .density-slider::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      cursor: pointer;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.3) var(--val, 100%), rgba(255, 255, 255, 0.05) var(--val, 100%));
+      border-radius: 3px;
+    }
+
+    .density-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 20px rgba(255, 255, 255, 1);
+    }
+
+    #control-buttons {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 16px;
+      z-index: 20;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.1);
+    }
+
+    .control-button {
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 1px solid rgba(255, 255, 255, 0.25);
+      color: var(--text-main);
+      padding: 12px 24px;
+      border-radius: 50px;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      transition: all 0.3s ease;
+      box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.3),
+        inset 0 0 10px rgba(255, 255, 255, 0.02);
+      overflow: hidden;
+      position: relative;
+      min-width: 100px;
+      text-align: center;
+    }
+
+    .control-button:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.4);
+      transform: translateY(-4px);
+      box-shadow:
+        0 15px 30px rgba(0, 0, 0, 0.4),
+        0 0 20px rgba(255, 255, 255, 0.1);
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+    }
+
+    .control-button:active {
+      transform: translateY(-1px);
+    }
+
+    .control-button span {
+      position: relative;
+      z-index: 2;
+    }
+
+    @media (max-width: 640px) {
+      #instructions-container {
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        width: auto;
+        padding: 16px;
+        background: rgba(10, 10, 15, 0.6);
+      }
+
+      #theme-selector {
+        top: auto;
+        bottom: 100px;
+        left: 16px;
+        right: 16px;
+        width: auto;
+        padding: 16px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .theme-grid {
+        margin-top: 0;
+      }
+
+      #control-buttons {
+        bottom: 24px;
+        width: 100%;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 16px;
+      }
+
+      .control-button {
+        padding: 10px 16px;
+        min-width: auto;
+        font-size: 11px;
+        flex: 1;
+      }
+    }
   </style>
 </head>
 <body>
-  <div id="instructions-container" class="glass-panel">
-    <div id="instruction-title">Quantum Neural Network</div>
-    <div class="instruction-text">Click to send energy pulses.<br />Drag to explore the structure.</div>
-  </div>
-
-  <div id="theme-selector" class="glass-panel">
-    <div>Crystal Theme</div>
+<div id="instructions-container" class="glass-panel">
+  <div id="instruction-title">Quantum Neural Network</div>
+  <div class="instruction-text">Click to send energy pulses. <br>Drag to explore the structure.</div>
+</div>
+<div id="theme-selector" class="glass-panel">
+  <div style="flex: 1;">
+    <div id="theme-selector-title">Crystal Theme</div>
     <div class="theme-grid">
       <button class="theme-button active" id="theme-1" data-theme="0" aria-label="Purple Nebula"></button>
       <button class="theme-button" id="theme-2" data-theme="1" aria-label="Sunset Fire"></button>
       <button class="theme-button" id="theme-3" data-theme="2" aria-label="Ocean Aurora"></button>
     </div>
-    <div id="density-controls">
-      <label for="density-slider">Density: <span id="density-value">100%</span></label>
-      <input type="range" min="30" max="100" value="100" id="density-slider" />
-    </div>
   </div>
-
-  <div id="control-buttons">
-    <button id="change-formation-btn" class="control-button">Morph</button>
-    <button id="pause-play-btn" class="control-button">Freeze</button>
-    <button id="reset-camera-btn" class="control-button">Reset</button>
+  <div id="density-controls" style="flex: 1;">
+    <div class="density-label"><span>Density</span><span id="density-value">100%</span></div>
+    <input type="range" min="30" max="100" value="100" class="density-slider" id="density-slider" aria-label="Network Density" oninput="this.style.setProperty('--val', this.value + '%')">
   </div>
-
-  <canvas id="neural-network-canvas"></canvas>
-
-  <script type="importmap">
-    {
-      "imports": {
+</div>
+<div id="control-buttons">
+  <button id="change-formation-btn" class="control-button"><span>Morph</span></button>
+  <button id="pause-play-btn" class="control-button"><span>Freeze</span></button>
+  <button id="reset-camera-btn" class="control-button"><span>Reset</span></button>
+</div>
+<canvas id="neural-network-canvas"></canvas>
+<script type="importmap">
+  {
+    "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
-      }
     }
-  </script>
-
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    const canvas = document.getElementById('neural-network-canvas');
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x000000, 0.005);
-
-    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
-    camera.position.set(0, 6, 20);
-
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.3;
-
-    const palettes = [
-      [0x667eea, 0x764ba2, 0xf093fb],
-      [0xf857a6, 0xff5858, 0xfeca57],
-      [0x4facfe, 0x00f2fe, 0x43e97b]
-    ];
-
-    let activePalette = 0;
-    let paused = false;
-    let nodes = null;
-    let links = null;
-
-    function createNetwork(density = 1, formation = 0) {
-      if (nodes) { scene.remove(nodes); nodes.geometry.dispose(); nodes.material.dispose(); }
-      if (links) { scene.remove(links); links.geometry.dispose(); links.material.dispose(); }
-
-      const count = Math.floor(360 * density);
-      const positions = new Float32Array(count * 3);
-      const colors = new Float32Array(count * 3);
-
-      const points = [];
-      for (let i = 0; i < count; i++) {
-        const t = i / count;
-        let x, y, z;
-        if (formation === 0) {
-          const phi = Math.acos(1 - 2 * t);
-          const theta = Math.PI * 2 * t * 12;
-          const r = 4 + 8 * Math.sin(t * Math.PI);
-          x = r * Math.sin(phi) * Math.cos(theta);
-          y = r * Math.cos(phi);
-          z = r * Math.sin(phi) * Math.sin(theta);
-        } else if (formation === 1) {
-          const theta = t * Math.PI * 18;
-          const r = 8;
-          x = Math.cos(theta) * r;
-          y = (t - 0.5) * 18;
-          z = Math.sin(theta) * r;
-        } else {
-          const a = t * Math.PI * 10;
-          const r = 2 + 10 * t;
-          x = Math.cos(a) * r;
-          y = Math.sin(a * 0.5) * 7;
-          z = Math.sin(a) * r;
-        }
-        points.push(new THREE.Vector3(x, y, z));
-        positions.set([x, y, z], i * 3);
-        const c = new THREE.Color(palettes[activePalette][i % palettes[activePalette].length]);
-        colors.set([c.r, c.g, c.b], i * 3);
-      }
-
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      const m = new THREE.PointsMaterial({ size: 0.18, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
-      nodes = new THREE.Points(g, m);
-      scene.add(nodes);
-
-      const lGeo = new THREE.BufferGeometry();
-      const linePos = [];
-      for (let i = 0; i < points.length; i += 3) {
-        const a = points[i];
-        const b = points[(i + 13) % points.length];
-        linePos.push(a.x, a.y, a.z, b.x, b.y, b.z);
-      }
-      lGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
-      links = new THREE.LineSegments(lGeo, new THREE.LineBasicMaterial({ color: palettes[activePalette][0], transparent: true, opacity: 0.35 }));
-      scene.add(links);
-    }
-
-    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
-    scene.add(pulse);
-    function triggerPulse(x, y) {
-      const mouse = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(mouse, camera);
-      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-      const p = new THREE.Vector3();
-      raycaster.ray.intersectPlane(plane, p);
-      pulse.position.copy(p);
-      pulse.scale.setScalar(0.1);
-      pulse.material.opacity = 0.8;
-    }
-
-    let formation = 0;
-    const slider = document.getElementById('density-slider');
-    const densityValue = document.getElementById('density-value');
-
-    document.getElementById('change-formation-btn').addEventListener('click', () => {
-      formation = (formation + 1) % 3;
-      createNetwork(Number(slider.value) / 100, formation);
-    });
-    document.getElementById('pause-play-btn').addEventListener('click', (e) => {
-      paused = !paused;
-      e.target.textContent = paused ? 'Play' : 'Freeze';
-      controls.autoRotate = !paused;
-    });
-    document.getElementById('reset-camera-btn').addEventListener('click', () => {
-      camera.position.set(0, 6, 20);
-      controls.target.set(0, 0, 0);
-      controls.update();
-    });
-
-    slider.addEventListener('input', () => {
-      densityValue.textContent = `${slider.value}%`;
-      createNetwork(Number(slider.value) / 100, formation);
-    });
-
-    document.querySelectorAll('.theme-button').forEach((button) => {
-      button.addEventListener('click', () => {
-        activePalette = Number(button.dataset.theme);
-        document.querySelectorAll('.theme-button').forEach((b) => b.classList.remove('active'));
-        button.classList.add('active');
-        createNetwork(Number(slider.value) / 100, formation);
-      });
-    });
-
-    renderer.domElement.addEventListener('click', (e) => {
-      if (e.target.closest('.glass-panel, #control-buttons')) return;
-      triggerPulse(e.clientX, e.clientY);
-    });
-
-    addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
-    });
-
-    createNetwork(1, 0);
-
-    function animate() {
-      requestAnimationFrame(animate);
-      if (!paused) {
-        nodes.rotation.y += 0.0015;
-        links.rotation.y += 0.0015;
-      }
-      pulse.scale.multiplyScalar(1.06);
-      pulse.material.opacity *= 0.95;
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    animate();
-  </script>
+}
+</script>
+<script type="module" src="main.js"></script>
 </body>
 </html>
