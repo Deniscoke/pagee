@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural Network</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root { --text-main: rgba(255,255,255,.9); --text-muted: rgba(255,255,255,.65); --glass-border: rgba(255,255,255,.12); }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Outfit, sans-serif; }
+    body { overflow: hidden; background: #050508; color: var(--text-main); }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
+    .glass-panel { z-index: 10; position: absolute; border-radius: 20px; padding: 18px; border: 1px solid var(--glass-border); backdrop-filter: blur(18px); background: rgba(255,255,255,.04); }
+    #instructions-container { top: 24px; left: 24px; width: 280px; }
+    #instruction-title { font-weight: 600; margin-bottom: 6px; }
+    .instruction-text { color: var(--text-muted); font-size: 14px; }
+    #theme-selector { top: 24px; right: 24px; width: 240px; }
+    .theme-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 10px; }
+    .theme-button { border: none; height: 38px; border-radius: 999px; cursor: pointer; }
+    .theme-button.active { outline: 2px solid white; }
+    #theme-1 { background: linear-gradient(90deg,#667eea,#764ba2); }
+    #theme-2 { background: linear-gradient(90deg,#f857a6,#ff5858); }
+    #theme-3 { background: linear-gradient(90deg,#4facfe,#00f2fe); }
+    #density-controls { margin-top: 12px; }
+    #control-buttons { z-index: 12; position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); display:flex; gap: 8px; }
+    .control-button { border: 1px solid var(--glass-border); background: rgba(255,255,255,.06); color: white; border-radius: 999px; padding: 10px 16px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div id="instructions-container" class="glass-panel">
+    <div id="instruction-title">Quantum Neural Network</div>
+    <div class="instruction-text">Click to send energy pulses.<br />Drag to explore the structure.</div>
+  </div>
+
+  <div id="theme-selector" class="glass-panel">
+    <div>Crystal Theme</div>
+    <div class="theme-grid">
+      <button class="theme-button active" id="theme-1" data-theme="0" aria-label="Purple Nebula"></button>
+      <button class="theme-button" id="theme-2" data-theme="1" aria-label="Sunset Fire"></button>
+      <button class="theme-button" id="theme-3" data-theme="2" aria-label="Ocean Aurora"></button>
+    </div>
+    <div id="density-controls">
+      <label for="density-slider">Density: <span id="density-value">100%</span></label>
+      <input type="range" min="30" max="100" value="100" id="density-slider" />
+    </div>
+  </div>
+
+  <div id="control-buttons">
+    <button id="change-formation-btn" class="control-button">Morph</button>
+    <button id="pause-play-btn" class="control-button">Freeze</button>
+    <button id="reset-camera-btn" class="control-button">Reset</button>
+  </div>
+
+  <canvas id="neural-network-canvas"></canvas>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const canvas = document.getElementById('neural-network-canvas');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x000000, 0.005);
+
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+    camera.position.set(0, 6, 20);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.3;
+
+    const palettes = [
+      [0x667eea, 0x764ba2, 0xf093fb],
+      [0xf857a6, 0xff5858, 0xfeca57],
+      [0x4facfe, 0x00f2fe, 0x43e97b]
+    ];
+
+    let activePalette = 0;
+    let paused = false;
+    let nodes = null;
+    let links = null;
+
+    function createNetwork(density = 1, formation = 0) {
+      if (nodes) { scene.remove(nodes); nodes.geometry.dispose(); nodes.material.dispose(); }
+      if (links) { scene.remove(links); links.geometry.dispose(); links.material.dispose(); }
+
+      const count = Math.floor(360 * density);
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+
+      const points = [];
+      for (let i = 0; i < count; i++) {
+        const t = i / count;
+        let x, y, z;
+        if (formation === 0) {
+          const phi = Math.acos(1 - 2 * t);
+          const theta = Math.PI * 2 * t * 12;
+          const r = 4 + 8 * Math.sin(t * Math.PI);
+          x = r * Math.sin(phi) * Math.cos(theta);
+          y = r * Math.cos(phi);
+          z = r * Math.sin(phi) * Math.sin(theta);
+        } else if (formation === 1) {
+          const theta = t * Math.PI * 18;
+          const r = 8;
+          x = Math.cos(theta) * r;
+          y = (t - 0.5) * 18;
+          z = Math.sin(theta) * r;
+        } else {
+          const a = t * Math.PI * 10;
+          const r = 2 + 10 * t;
+          x = Math.cos(a) * r;
+          y = Math.sin(a * 0.5) * 7;
+          z = Math.sin(a) * r;
+        }
+        points.push(new THREE.Vector3(x, y, z));
+        positions.set([x, y, z], i * 3);
+        const c = new THREE.Color(palettes[activePalette][i % palettes[activePalette].length]);
+        colors.set([c.r, c.g, c.b], i * 3);
+      }
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const m = new THREE.PointsMaterial({ size: 0.18, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+      nodes = new THREE.Points(g, m);
+      scene.add(nodes);
+
+      const lGeo = new THREE.BufferGeometry();
+      const linePos = [];
+      for (let i = 0; i < points.length; i += 3) {
+        const a = points[i];
+        const b = points[(i + 13) % points.length];
+        linePos.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      }
+      lGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
+      links = new THREE.LineSegments(lGeo, new THREE.LineBasicMaterial({ color: palettes[activePalette][0], transparent: true, opacity: 0.35 }));
+      scene.add(links);
+    }
+
+    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+    scene.add(pulse);
+    function triggerPulse(x, y) {
+      const mouse = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(mouse, camera);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      const p = new THREE.Vector3();
+      raycaster.ray.intersectPlane(plane, p);
+      pulse.position.copy(p);
+      pulse.scale.setScalar(0.1);
+      pulse.material.opacity = 0.8;
+    }
+
+    let formation = 0;
+    const slider = document.getElementById('density-slider');
+    const densityValue = document.getElementById('density-value');
+
+    document.getElementById('change-formation-btn').addEventListener('click', () => {
+      formation = (formation + 1) % 3;
+      createNetwork(Number(slider.value) / 100, formation);
+    });
+    document.getElementById('pause-play-btn').addEventListener('click', (e) => {
+      paused = !paused;
+      e.target.textContent = paused ? 'Play' : 'Freeze';
+      controls.autoRotate = !paused;
+    });
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camera.position.set(0, 6, 20);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    slider.addEventListener('input', () => {
+      densityValue.textContent = `${slider.value}%`;
+      createNetwork(Number(slider.value) / 100, formation);
+    });
+
+    document.querySelectorAll('.theme-button').forEach((button) => {
+      button.addEventListener('click', () => {
+        activePalette = Number(button.dataset.theme);
+        document.querySelectorAll('.theme-button').forEach((b) => b.classList.remove('active'));
+        button.classList.add('active');
+        createNetwork(Number(slider.value) / 100, formation);
+      });
+    });
+
+    renderer.domElement.addEventListener('click', (e) => {
+      if (e.target.closest('.glass-panel, #control-buttons')) return;
+      triggerPulse(e.clientX, e.clientY);
+    });
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    createNetwork(1, 0);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!paused) {
+        nodes.rotation.y += 0.0015;
+        links.rotation.y += 0.0015;
+      }
+      pulse.scale.multiplyScalar(1.06);
+      pulse.material.opacity *= 0.95;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
